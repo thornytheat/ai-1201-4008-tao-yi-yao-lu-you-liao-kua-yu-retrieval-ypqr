@@ -24,6 +24,8 @@ class TileRegister:
                     PRIMARY KEY(token,viewer));
                 CREATE TABLE IF NOT EXISTS topics(viewer TEXT, dialog TEXT, revision INTEGER, permissions TEXT,
                     message INTEGER, subject TEXT, PRIMARY KEY(viewer,dialog));
+                CREATE TABLE IF NOT EXISTS renewals(origin TEXT, viewer TEXT, revision INTEGER,
+                    content TEXT NOT NULL, PRIMARY KEY(origin,viewer,revision));
                 CREATE INDEX IF NOT EXISTS time_order ON notices(opened,revision);
             ''')
 
@@ -142,3 +144,25 @@ class TileRegister:
             if old is None or (recipe_revision.cursor,turn)>old:
                 db.execute('REPLACE INTO topics VALUES (?,?,?,?,?,?)',(actor,session,recipe_revision.cursor,scope,turn,anchor))
             return json.loads(encoded)
+
+    def receipt(self, actor, token):
+        with self.connect() as db:
+            capture = db.execute('SELECT content FROM deliverables WHERE token=? AND viewer=?',(token,actor)).fetchone()
+        return json.loads(capture[0]) if capture else None
+
+    def renewal_lookup(self, origin, actor, cursor):
+        with self.connect() as db:
+            capture = db.execute('SELECT content FROM renewals WHERE origin=? AND viewer=? AND revision=?',
+                                 (origin,actor,cursor)).fetchone()
+        return json.loads(capture[0]) if capture else None
+
+    def renewal(self, origin, actor, request_id, recipe_revision, reply):
+        with self.session(write=True) as db:
+            previous = db.execute('SELECT content FROM renewals WHERE origin=? AND viewer=? AND revision=?',
+                                  (origin,actor,recipe_revision.cursor)).fetchone()
+            if previous:
+                return json.loads(previous[0])
+            db.execute('INSERT INTO renewals VALUES (?,?,?,?)',
+                       (origin,actor,recipe_revision.cursor,canonical(reply)))
+            db.execute('INSERT INTO deliverables VALUES (?,?,?)',(request_id,actor,canonical(reply)))
+            return json.loads(canonical(reply))

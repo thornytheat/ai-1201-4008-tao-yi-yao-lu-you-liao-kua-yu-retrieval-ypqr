@@ -25,12 +25,16 @@ def human_demo(sample):
         startup = runtime.seed(sample)
         normal = runtime.decide(sample['request'], actor)
         preflight = runtime.diagnostics(sample['request'], actor)
+        renewal_body = {'receipt':normal['receipt'],'context':sample['request']['context']}
+        renewed = runtime.renew(renewal_body, actor)
+        replayed = runtime.renew(renewal_body, actor)
         update = runtime.publish(sample['incident'])
         degraded = runtime.decide(sample['request'],actor)
         restored = runtime.rollback({'expected_cursor':update['cursor'], 'effective':sample['clock'],
                                      'generation':startup['generation']})
         resumed = runtime.decide(sample['request'],actor)
-        return {'normal':normal,'diagnostics':preflight,'update':update,'degraded':degraded,
+        return {'normal':normal,'diagnostics':preflight,'renewal':renewed,'renewal_replay':replayed,
+                'update':update,'degraded':degraded,
                 'restored':restored,'resumed':resumed}
 
 
@@ -42,7 +46,7 @@ def options():
     action = cli.add_subparsers(dest='command',required=True)
     for command in ('seed','demo'):
         action.add_parser(command).add_argument('--sample',default=SAMPLE)
-    for command in ('substitute','inspect','batch','publish','rollback'):
+    for command in ('substitute','inspect','batch','publish','rollback','renew'):
         action.add_parser(command).add_argument('input',help='JSON file or - for standard input')
     action.add_parser('versions')
     return cli
@@ -60,7 +64,7 @@ def execute(args):
     body = read(args.input)
     paths = {'substitute':lambda:engine.decide(body,actor),'inspect':lambda:engine.diagnostics(body,actor),
              'batch':lambda:engine.batch(body,actor),'publish':lambda:engine.publish(body),
-             'rollback':lambda:engine.rollback(body)}
+             'rollback':lambda:engine.rollback(body),'renew':lambda:engine.renew(body,actor)}
     return paths[args.command]()
 
 

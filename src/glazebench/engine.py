@@ -10,6 +10,8 @@ from .pigment_channels import service as recall
 from .firing_match import service as gate
 from .glaze_order import service as order
 from .tile_trial import service as dispatch
+from .glaze_renewal import service as renewal
+from .glaze_renewal.contracts import renewal_envelope
 
 
 class FiringDesk:
@@ -71,6 +73,27 @@ class FiringDesk:
         receipt = dispatch.seal_receipt(payload,request_id)
         next_turn = (query.session,query.turn,visibility,next_anchor) if query.session else None
         return self.store.record(actor.key,request_id,entry.recipe_revision,receipt,next_turn)
+
+    def renew(self, raw, actor):
+        origin, _ = renewal_envelope(raw)
+        now = self.clock()
+        envelope = object_value(raw, 'request')
+        at = integer(envelope.get('at', now), 'as-of time')
+        if not actor.operator and at != now:
+            raise InputError('only operators can replay a historical or future view')
+        frame, _ = self.store.frame(at)
+        # 幂等：同一原回执、同一操作者、同一目录游标下，隔班重试仍拿回同一张回执，不重复签发。
+        # 目录游标变化意味着停用规则更新，按 TRAP-54 重新裁定并产生新回执。
+        already = self.store.renewal_lookup(origin, actor.key, frame.recipe_revision.cursor)
+        if already is not None:
+            return already
+        prior = self.store.receipt(actor.key, origin)
+        if prior is None:
+            raise InputError('original receipt is unknown to this operator')
+        origin, query = renewal.prepare_renewal(raw, actor, frame, now)
+        entry = sources.resolve(frame, query)
+        receipt, request_id = renewal.finalize_renewal(origin, query, prior, entry, frame)
+        return self.store.renewal(origin, actor.key, request_id, entry.recipe_revision, receipt)
 
     def batch(self, body, actor):
         submitted = rows(body, 'queries', 30)

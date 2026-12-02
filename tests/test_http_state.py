@@ -67,3 +67,25 @@ class TestHttpAndPersistence(CaseData):
                 results.append('stale')
         self.assertCountEqual(results,[2,'stale'])
         self.assertEqual(len(self.desk.store.timeline()),2)
+
+    def test_renewal_endpoint_issues_then_replays_same_receipt(self):
+        service = self.start()
+        self.assertIn(ENDPOINT+'/renew',self.request_http(service,'/routes')[1]['POST'])
+        original = self.request_http(service,ENDPOINT,self.request)[1]
+        body = {'receipt':original['receipt'],'context':self.request['context']}
+        first = self.request_http(service,ENDPOINT+'/renew',body)
+        self.assertEqual(first[0],200)
+        self.assertEqual(first[1]['status'],'renew-test-tile')
+        self.assertEqual(first[1]['items'][0]['id'],self.demo['expected']['first'])
+        # 隔班重试不重复签发，仍拿到原回执。
+        second = self.request_http(service,ENDPOINT+'/renew',body)
+        self.assertEqual(second[1],first[1])
+        # 无凭证拒绝。
+        self.assertEqual(self.request_http(service,ENDPOINT+'/renew',body,key='invalid')[0],401)
+
+    def test_renewal_endpoint_rejects_unknown_receipt(self):
+        service = self.start()
+        status, payload = self.request_http(
+            service,ENDPOINT+'/renew',{'receipt':'missing','context':self.request['context']})
+        self.assertEqual(status,400)
+        self.assertIn('unknown',payload['error'])

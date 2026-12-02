@@ -30,4 +30,5 @@ Compose 使用固定时钟的演示档案，端口只绑定本机。演示请求
 
 `cli seed` 写入初始示例，`cli publish FILE` 发布增量，`cli versions` 查看切换历史。
 `cli substitute FILE` 执行在线决策，`cli inspect FILE` 查看分模块证据，`cli rollback FILE` 恢复历史快照。
+`cli renew FILE` 凭原回执续开试烧单，按当前目录裁定直接备料或转人工确认。
 `FILE` 支持 `-` 作为标准输入。CLI 命令通过 `PYTHONPATH=src python3 -m glazebench.cli` 调用。

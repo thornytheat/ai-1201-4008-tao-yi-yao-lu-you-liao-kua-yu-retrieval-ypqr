@@ -10,6 +10,7 @@
 | M4 | firing_match | 过滤不符合执行约束的记录 | `src/glazebench/firing_match/restrictions.py` | `tests/test_firing_match.py` |
 | M5 | glaze_order | 择优与明确降级 | `src/glazebench/glaze_order/ordering.py` | `tests/test_glaze_order.py` |
 | M6 | tile_trial | 产出操作回执并汇总 | `src/glazebench/tile_trial/outcome.py` | `tests/test_tile_trial.py` |
+| M7 | glaze_renewal | 凭原回执续单并裁定直接备料或待确认 | `src/glazebench/glaze_renewal/adjudication.py` | `tests/test_glaze_renewal.py` |
 
 ## 退化边界
 
@@ -23,5 +24,8 @@
 | TRAP-23 | 临时限制结束时刻 | 相邻窗口被重复禁用 | 使用半开窗口 | `src/glazebench/firing_match/contracts.py` | `tests/test_firing_match.py::TestGate::test_half_open_control_window` |
 | TRAP-19 | 全局和单记录限制同时命中 | 规则顺序改变处理结果 | 统一按阶段过滤并对结果归因 | `src/glazebench/firing_match/service.py` | `tests/test_firing_match.py::TestGate::test_overlapping_rules_are_order_independent` |
 | TRAP-53 | 长短和空查询混合批请求 | 候选统计相互影响 | 独立计算候选和排序证据 | `src/glazebench/tile_trial/service.py` | `tests/test_tile_trial.py::TestWorkflow::test_online_and_separate_batch_agree` |
+| TRAP-61 | 首选停用但备选可领 | 误发釉料或错过开窑 | 唯一可领备选直接签发，多款备选转人工确认 | `src/glazebench/glaze_renewal/adjudication.py` | `tests/test_glaze_renewal.py::TestRenewal::test_only_remaining_alternative_is_issued_directly` |
+| TRAP-62 | 停用规则更新后续单复用旧试片 | 失效试片进入新回执 | 按当前目录逐批复算可领状态，失效项只进排除归因 | `src/glazebench/glaze_renewal/adjudication.py` | `tests/test_glaze_renewal.py::TestRenewal::test_withdrawn_record_never_enters_new_receipt` |
+| TRAP-63 | 续单隔班重试或目录切换 | 重复签发或沿用过期结论 | 按原回执+操作者+目录游标幂等，游标变更才重算 | `src/glazebench/engine.py` | `tests/test_glaze_renewal.py::TestRenewal::test_changed_catalog_re_adjudicates_but_retry_stays_idempotent` |
 
 运营员可使用 inspect 查看切换前后的诊断。人工处理、禁售和权限缺失由服务使用同一套查询链路产生。

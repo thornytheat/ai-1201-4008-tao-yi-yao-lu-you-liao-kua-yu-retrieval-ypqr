@@ -13,7 +13,8 @@ from .engine import FiringDesk, fixture_at, sample_actor
 
 ENDPOINT = '/substitute'
 ROUTES = {'GET':['/healthz','/routes','/versions'],
-          'POST':[ENDPOINT, ENDPOINT+'/batch', ENDPOINT+'/inspect','/publications','/rollback']}
+          'POST':[ENDPOINT, ENDPOINT+'/batch', ENDPOINT+'/inspect', ENDPOINT+'/renew',
+                  '/publications','/rollback']}
 
 
 def credentials(settings, demo):
@@ -101,6 +102,7 @@ def handler_for(engine, accounts):
                 body = self.read_json()
                 services = {ENDPOINT:lambda:engine.decide(body,caller), ENDPOINT+'/batch':lambda:engine.batch(body,caller),
                             ENDPOINT+'/inspect':lambda:engine.diagnostics(body,caller),
+                            ENDPOINT+'/renew':lambda:engine.renew(body,caller),
                             '/publications':lambda:engine.publish(body), '/rollback':lambda:engine.rollback(body)}
                 answer = services[address]()
                 code = HTTPStatus.CREATED if address=='/publications' else HTTPStatus.OK
